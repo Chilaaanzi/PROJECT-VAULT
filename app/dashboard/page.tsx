@@ -7,13 +7,13 @@ import {
   Plus,
   Search,
   List,
-  LogOut,
   Eye,
   EyeOff,
   Trash,
   ChevronLeft,
   ChevronRight,
   X,
+  Bug,
 } from "lucide-react";
 
 interface VaultEntry {
@@ -38,6 +38,10 @@ export default function DashboardPage() {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
+
+  // Debug modal
+  const [showDebugDialog, setShowDebugDialog] = useState(false);
+  const [debugData, setDebugData] = useState<any>(null);
 
   // Load userId and vault entries on client
   useEffect(() => {
@@ -96,7 +100,6 @@ export default function DashboardPage() {
         setNewLabel("");
         setNewNumber("");
         setShowAddDialog(false);
-        // Refresh list
         fetchEntries(userId);
       } else {
         setMessage(data.message || "Failed to add entry");
@@ -183,7 +186,6 @@ export default function DashboardPage() {
       const data = await res.json();
 
       if (data.success) {
-        // Remove from local state
         setEntries((prev) => prev.filter((e) => e.id !== id));
         setMessage("Entry deleted successfully!");
         setIsSuccess(true);
@@ -209,7 +211,6 @@ export default function DashboardPage() {
 
   if (!userId) return null;
 
-  // Pagination logic
   const indexOfLastEntry = currentPage * itemsPerPage;
   const indexOfFirstEntry = indexOfLastEntry - itemsPerPage;
   const currentEntries = entries.slice(indexOfFirstEntry, indexOfLastEntry);
@@ -218,7 +219,7 @@ export default function DashboardPage() {
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
 
   return (
-    <main className="flex min-h-screen py-20 items-start justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-900 dark:to-gray-800 transition-colors duration-200 p-4">
+    <main className="flex overflow-x-hidden min-h-screen py-20 items-start justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-900 dark:to-gray-800 transition-colors duration-200 p-4">
       <div className="w-full max-w-2xl bg-transparent space-y-4 transform transition-all duration-200">
         <div className="flex justify-between items-center">
           <h1 className="text-xl font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2">
@@ -226,10 +227,10 @@ export default function DashboardPage() {
           </h1>
         </div>
 
-        {/* Top Bar: Search and Add */}
+        {/* Top Bar: Search, Add, Debug */}
         <section className="bg-transparent space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="flex-1 flex items-center gap-2">
+          <div className="flex flex-wrap justify-end items-center gap-2">
+            <div className="flex-1 flex  items-center gap-2">
               <input
                 className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 transition-all duration-150"
                 placeholder="Enter number to check if it exists"
@@ -249,6 +250,29 @@ export default function DashboardPage() {
               onClick={() => setShowAddDialog(true)}
             >
               <Plus size={14} /> Add
+            </button>
+            <button
+              className="px-3 py-2 bg-gray-200 dark:bg-gray-700 rounded text-sm text-gray-800 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-150 flex items-center gap-1"
+              onClick={async () => {
+                if (!userId) return;
+                try {
+                  const res = await fetch(
+                    `/api/vault/dbstatus?userId=${userId}`,
+                  );
+                  const data = await res.json();
+                  setDebugData(data);
+                  setShowDebugDialog(true);
+                } catch (error) {
+                  console.error("Failed to fetch DB status", error);
+                  setDebugData({
+                    success: false,
+                    message: "Failed to fetch DB status",
+                  });
+                  setShowDebugDialog(true);
+                }
+              }}
+            >
+              <Bug size={16} /> Debug
             </button>
           </div>
           {checkResult && (
@@ -397,6 +421,32 @@ export default function DashboardPage() {
               >
                 {message}
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Debug / DB Status Dialog */}
+        {showDebugDialog && (
+          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-3">
+            <div className="w-full max-w-3xl bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 relative transform transition-all duration-200 overflow-auto max-h-[80vh]">
+              <button
+                className="absolute top-3 right-3 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-lg font-bold"
+                onClick={() => setShowDebugDialog(false)}
+              >
+                <X size={20} />
+              </button>
+              <h2 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                <Bug size={18} /> Database Debug Mode
+              </h2>
+              {debugData ? (
+                <pre className="bg-gray-100 dark:bg-gray-700 p-3 rounded text-sm text-gray-800 dark:text-gray-100 overflow-x-auto">
+                  {JSON.stringify(debugData, null, 2)}
+                </pre>
+              ) : (
+                <p className="text-gray-500 dark:text-gray-400">
+                  Loading data...
+                </p>
+              )}
             </div>
           </div>
         )}

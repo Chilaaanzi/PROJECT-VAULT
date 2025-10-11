@@ -114,10 +114,10 @@ export default function Home() {
                   <thead className="bg-blue-600 dark:bg-blue-500 text-white">
                     <tr>
                       <th className="px-3 py-2 rounded-tl-md">Username</th>
-                      <th className="px-3 py-2 text-center">Total Vaults</th>
-                      <th className="px-3 py-2 text-center">First Created</th>
+                      <th className="px-3 py-2 text-center">Vault Entries</th>
+                      <th className="px-3 py-2 text-center">First Entry</th>
                       <th className="px-3 py-2 text-center rounded-tr-md">
-                        Last Created
+                        Last Entry
                       </th>
                     </tr>
                   </thead>
