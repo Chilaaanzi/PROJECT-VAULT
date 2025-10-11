@@ -113,7 +113,7 @@ export default function Home() {
                 <table className="min-w-full text-xs text-left text-gray-800 dark:text-gray-100">
                   <thead className="bg-blue-600 dark:bg-blue-500 text-white">
                     <tr>
-                      <th className="px-3 py-2 rounded-tl-md">Email</th>
+                      <th className="px-3 py-2 rounded-tl-md">Username</th>
                       <th className="px-3 py-2 text-center">Total Vaults</th>
                       <th className="px-3 py-2 text-center">First Created</th>
                       <th className="px-3 py-2 text-center rounded-tr-md">
