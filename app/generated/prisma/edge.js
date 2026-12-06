@@ -125,7 +125,7 @@ const config = {
       "value": "prisma-client-js"
     },
     "output": {
-      "value": "/home/chilanzidavidsensenta/Documents/Development/Client Projects/project-vault/app/generated/prisma",
+      "value": "/home/chilanzi/Documents/Development/Client Projects/PROJECT-VAULT/app/generated/prisma",
       "fromEnvVar": null
     },
     "config": {
@@ -134,12 +134,12 @@ const config = {
     "binaryTargets": [
       {
         "fromEnvVar": null,
-        "value": "rhel-openssl-3.0.x",
+        "value": "debian-openssl-3.0.x",
         "native": true
       }
     ],
     "previewFeatures": [],
-    "sourceFilePath": "/home/chilanzidavidsensenta/Documents/Development/Client Projects/project-vault/prisma/schema.prisma",
+    "sourceFilePath": "/home/chilanzi/Documents/Development/Client Projects/PROJECT-VAULT/prisma/schema.prisma",
     "isCustomOutput": true
   },
   "relativeEnvPaths": {

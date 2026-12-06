@@ -33,7 +33,11 @@ const initPromise = initKeys();
 // Encrypt a number
 export async function encryptNumber(n: number | string) {
   await initPromise;
-  const val = BigInt(Math.floor(Number(n)));
+  const text = String(n).trim();
+  if (!/^\d+$/.test(text)) {
+    throw new Error("Value must be a non-negative integer");
+  }
+  const val = BigInt(text);
   return pub.encrypt(val).toString();
 }
 
@@ -42,7 +46,7 @@ export async function decryptNumber(c: string) {
   await initPromise;
   try {
     const val = BigInt(c);
-    return Number(priv.decrypt(val));
+    return priv.decrypt(val).toString();
   } catch (err) {
     console.error("Decryption failed", err);
     return null;

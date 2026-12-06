@@ -33,7 +33,14 @@ export default function Home() {
   const fetchVaultActivities = async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/users");
+      const token = localStorage.getItem("token");
+      if (!token) {
+        alert("Please log in to view vault activity");
+        return;
+      }
+      const res = await fetch("/api/users", {
+        headers: { Authorization: "Bearer " + token },
+      });
       const data = await res.json();
       setVaultData(data);
       setShowModal(true);

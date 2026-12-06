@@ -19,7 +19,7 @@ import {
 interface VaultEntry {
   id: number;
   label: string;
-  value?: number | null; // decrypted value or null if failed
+  value?: string | null;
 }
 
 export default function DashboardPage() {
@@ -35,6 +35,15 @@ export default function DashboardPage() {
   const [showMessageDialog, setShowMessageDialog] = useState(false);
   const [message, setMessage] = useState("");
   const [isSuccess, setIsSuccess] = useState(true);
+  const [showRevealDialog, setShowRevealDialog] = useState(false);
+  const [revealPassword, setRevealPassword] = useState("");
+  const [pendingRevealId, setPendingRevealId] = useState<number | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: number;
+    label: string;
+  } | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -58,7 +67,16 @@ export default function DashboardPage() {
 
   const fetchEntries = async (id: string) => {
     try {
-      const res = await fetch(`/api/vault/list?userId=${id}`);
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/vault/list", {
+        headers: token ? { Authorization: "Bearer " + token } : {},
+      });
+      if (res.status === 401) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("userId");
+        router.push("/");
+        return;
+      }
       const data = await res.json();
       // Map to hide values initially
       const hiddenEntries = data.map((e: VaultEntry) => ({
@@ -87,8 +105,11 @@ export default function DashboardPage() {
     try {
       const res = await fetch("/api/vault/add", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, label: newLabel, number: newNumber }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (localStorage.getItem("token") ?? ""),
+        },
+        body: JSON.stringify({ label: newLabel, number: newNumber }),
       });
 
       const data = await res.json();
@@ -116,7 +137,7 @@ export default function DashboardPage() {
 
   const handleCheck = async () => {
     if (!userId || !checkNumber.trim()) {
-      setMessage("Please enter a number to check");
+      setMessage("Please enter words or a label to search");
       setIsSuccess(false);
       setShowMessageDialog(true);
       return;
@@ -125,13 +146,18 @@ export default function DashboardPage() {
     try {
       const res = await fetch("/api/vault/check", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, number: checkNumber }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (localStorage.getItem("token") ?? ""),
+        },
+        body: JSON.stringify({ query: checkNumber }),
       });
 
       const data = await res.json();
       setCheckResult(
-        data.match ? `✅ Found: ${data.label}` : "❌ Not found in your vault",
+        data.match
+          ? `✅ Found: ${data.matches?.join(", ") || data.label}`
+          : "❌ Not found in your vault",
       );
     } catch (error) {
       console.error("Error checking entry:", error);
@@ -139,22 +165,45 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDecrypt = async (id: number) => {
-    if (!userId) return;
+  const handleDecrypt = (id: number) => {
+    setPendingRevealId(id);
+    setRevealPassword("");
+    setShowRevealDialog(true);
+  };
+
+  const confirmReveal = async () => {
+    if (!userId || pendingRevealId === null) return;
+    if (!revealPassword) {
+      setMessage("Please enter your account password");
+      setIsSuccess(false);
+      setShowMessageDialog(true);
+      return;
+    }
 
     try {
       const res = await fetch("/api/vault/decrypt", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, vaultId: id }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (localStorage.getItem("token") ?? ""),
+        },
+        body: JSON.stringify({
+          vaultId: pendingRevealId,
+          password: revealPassword,
+        }),
       });
 
       const data = await res.json();
 
       if (data.success) {
         setEntries((prev) =>
-          prev.map((e) => (e.id === id ? { ...e, value: data.value } : e)),
+          prev.map((e) =>
+            e.id === pendingRevealId ? { ...e, value: data.value } : e,
+          ),
         );
+        setShowRevealDialog(false);
+        setRevealPassword("");
+        setPendingRevealId(null);
       } else {
         setMessage(data.message || "Failed to decrypt this entry!");
         setIsSuccess(false);
@@ -168,25 +217,41 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDelete = async (id: number, label: string) => {
-    if (!userId) return;
+  const handleDelete = (id: number, label: string) => {
+    setPendingDelete({ id, label });
+    setDeletePassword("");
+    setShowDeleteDialog(true);
+  };
 
-    const confirmDelete = confirm(
-      `Are you sure you want to delete "${label}"? This action cannot be undone.`,
-    );
-    if (!confirmDelete) return;
+  const confirmDelete = async () => {
+    if (!userId || !pendingDelete) return;
+    if (!deletePassword) {
+      setMessage("Please enter your account password");
+      setIsSuccess(false);
+      setShowMessageDialog(true);
+      return;
+    }
 
     try {
       const res = await fetch("/api/vault/delete", {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, vaultId: id }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (localStorage.getItem("token") ?? ""),
+        },
+        body: JSON.stringify({
+          vaultId: pendingDelete.id,
+          password: deletePassword,
+        }),
       });
 
       const data = await res.json();
 
       if (data.success) {
-        setEntries((prev) => prev.filter((e) => e.id !== id));
+        setEntries((prev) => prev.filter((e) => e.id !== pendingDelete.id));
+        setShowDeleteDialog(false);
+        setDeletePassword("");
+        setPendingDelete(null);
         setMessage("Entry deleted successfully!");
         setIsSuccess(true);
         setShowMessageDialog(true);
@@ -233,7 +298,7 @@ export default function DashboardPage() {
             <div className="flex-1 flex  items-center gap-2">
               <input
                 className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 transition-all duration-150"
-                placeholder="Enter number to check if it exists"
+                placeholder="Search by label or words"
                 type="text"
                 value={checkNumber}
                 onChange={(e) => setCheckNumber(e.target.value)}
@@ -256,9 +321,11 @@ export default function DashboardPage() {
               onClick={async () => {
                 if (!userId) return;
                 try {
-                  const res = await fetch(
-                    `/api/vault/dbstatus?userId=${userId}`,
-                  );
+                  const res = await fetch("/api/vault/dbstatus", {
+                    headers: {
+                      Authorization: "Bearer " + (localStorage.getItem("token") ?? ""),
+                    },
+                  });
                   const data = await res.json();
                   setDebugData(data);
                   setShowDebugDialog(true);
@@ -398,6 +465,83 @@ export default function DashboardPage() {
                   <Plus size={16} /> Save Entry
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Password Confirmation Dialog */}
+        {showRevealDialog && (
+          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-3">
+            <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 relative">
+              <button
+                className="absolute top-3 right-3 text-gray-500 dark:text-gray-400"
+                onClick={() => {
+                  setShowRevealDialog(false);
+                  setRevealPassword("");
+                  setPendingRevealId(null);
+                }}
+              >
+                <X size={16} />
+              </button>
+              <h2 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-100">
+                Confirm your password
+              </h2>
+              <input
+                className="w-full px-3 py-2 mb-3 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm"
+                placeholder="Account password"
+                type="password"
+                value={revealPassword}
+                onChange={(e) => setRevealPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") confirmReveal();
+                }}
+              />
+              <button
+                className="w-full py-2 bg-blue-600 text-white rounded-md text-sm"
+                onClick={confirmReveal}
+              >
+                Reveal
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Password-Confirmed Delete Dialog */}
+        {showDeleteDialog && pendingDelete && (
+          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-50 p-3">
+            <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 relative">
+              <button
+                className="absolute top-3 right-3 text-gray-500 dark:text-gray-400"
+                onClick={() => {
+                  setShowDeleteDialog(false);
+                  setDeletePassword("");
+                  setPendingDelete(null);
+                }}
+              >
+                <X size={16} />
+              </button>
+              <h2 className="text-lg font-semibold mb-2 text-gray-800 dark:text-gray-100">
+                Delete &quot;{pendingDelete.label}&quot;?
+              </h2>
+              <p className="text-sm mb-3 text-gray-600 dark:text-gray-300">
+                Enter your account password to confirm deletion.
+              </p>
+              <input
+                className="w-full px-3 py-2 mb-3 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm"
+                placeholder="Account password"
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") confirmDelete();
+                }}
+              />
+              <button
+                className="w-full py-2 bg-red-600 text-white rounded-md text-sm"
+                onClick={confirmDelete}
+              >
+                Delete Entry
+              </button>
             </div>
           </div>
         )}

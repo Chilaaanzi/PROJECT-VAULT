@@ -1,52 +1,28 @@
-// app/api/vault/debug/route.ts
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getAuthenticatedUserId } from "@/lib/auth";
 
 export async function GET(req: Request) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 401 },
+    );
+  }
+
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
-
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, message: "Missing userId" },
-        { status: 400 },
-      );
-    }
-
-    // Ensure DB connection
-    await prisma.$connect();
-
-    // Fetch all vault entries for this user
-    const vaults = await prisma.vault.findMany({
-      where: { ownerId: parseInt(userId) },
-      orderBy: { createdAt: "asc" }, // optional: order by creation
-      select: {
-        id: true,
-        label: true,
-        encryptedBlob: true,
-        createdAt: true,
-        ownerId: true,
-      },
-    });
-
+    const count = await prisma.vault.count({ where: { ownerId: userId } });
     return NextResponse.json({
       success: true,
-      message: "Debug vault data fetched",
-      count: vaults.length,
-      raw: vaults, // raw table output
+      message: "Vault status fetched",
+      count,
     });
-  } catch (error: any) {
-    console.error("Debug vault error:", error);
+  } catch (error) {
+    console.error("Vault status error:", error);
     return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to fetch debug vault",
-        error: error.message,
-      },
+      { success: false, message: "Failed to fetch vault status" },
       { status: 500 },
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }

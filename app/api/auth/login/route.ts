@@ -3,7 +3,17 @@ import prisma from "@/lib/prisma";
 import { verifyPassword, createToken } from "@/lib/crypto";
 
 export async function POST(req: Request) {
-  const { username, password } = await req.json();
+  const body = await req.json();
+  const username =
+    typeof body?.username === "string" ? body.username.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+
+  if (!username || !password) {
+    return NextResponse.json(
+      { error: "Username and password are required" },
+      { status: 400 },
+    );
+  }
 
   const user = await prisma.user.findUnique({ where: { username } });
   if (!user) return NextResponse.json({ error: "Not found" }, { status: 400 });

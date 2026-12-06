@@ -1,58 +1,50 @@
 // app/api/vault/check/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { decryptNumber } from "@/lib/paillier";
+import { getAuthenticatedUserId } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 401 },
+    );
+  }
+
   const body = await req.json();
-  const { userId, vaultId, number } = body;
+  const { vaultId, query } = body;
 
   try {
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, message: "Missing userId" },
-        { status: 400 },
-      );
-    }
-
     if (vaultId) {
       // Fetch a single entry by vaultId and user
       const entry = await prisma.vault.findFirst({
-        where: { id: Number(vaultId), ownerId: Number(userId) },
+        where: { id: Number(vaultId), ownerId: userId },
       });
 
       if (!entry) {
         return NextResponse.json({ success: false, message: "Not found" });
       }
 
-      const decrypted = await decryptNumber(entry.encryptedBlob); // await decrypt
       return NextResponse.json({
         success: true,
-        value: decrypted,
         label: entry.label,
       });
-    } else if (number) {
-      // Fetch all entries for the user
+    } else if (typeof query === "string" && query.trim()) {
+      const search = query.trim();
       const entries = await prisma.vault.findMany({
-        where: { ownerId: Number(userId) },
+        where: { ownerId: userId },
+        orderBy: { createdAt: "desc" },
       });
-
-      // Check if any entry matches the number when decrypted
-      // Decrypt all entries and compare
-      const decryptedEntries = await Promise.all(
-        entries.map(async (e) => ({
-          ...e,
-          decrypted: await decryptNumber(e.encryptedBlob),
-        })),
-      );
-
-      const matchEntry = decryptedEntries.find(
-        (e) => e.decrypted === Number(number),
+      const normalizedSearch = search.toLowerCase();
+      const matches = entries.filter((entry) =>
+        entry.label.toLowerCase().includes(normalizedSearch),
       );
 
       return NextResponse.json({
-        match: !!matchEntry,
-        label: matchEntry?.label,
+        match: matches.length > 0,
+        label: matches[0]?.label,
+        matches: matches.map((entry) => entry.label),
       });
     }
 
