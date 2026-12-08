@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X, Eye, EyeOff } from "lucide-react";
 
@@ -11,7 +11,14 @@ export default function Home() {
   const [showModal, setShowModal] = useState(false);
   const [vaultData, setVaultData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    setIsLoggedIn(
+      Boolean(localStorage.getItem("token") && localStorage.getItem("userId")),
+    );
+  }, []);
 
   const handleSubmit = async () => {
     const endpoint = isLogin ? "/api/auth/login" : "/api/auth/signup";
@@ -42,6 +49,14 @@ export default function Home() {
         headers: { Authorization: "Bearer " + token },
       });
       const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to fetch vault data");
+        return;
+      }
+      if (!Array.isArray(data)) {
+        alert("Unexpected response while fetching vault data");
+        return;
+      }
       setVaultData(data);
       setShowModal(true);
     } catch (error) {
@@ -55,9 +70,22 @@ export default function Home() {
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-900 dark:to-gray-800 transition-colors duration-200">
       <div className="w-full max-w-sm p-4 bg-transparent space-y-4 transform transition-all duration-200">
         <h1 className="text-xl font-semibold text-center text-gray-800 dark:text-gray-100">
-          {isLogin ? "Welcome Back" : "Create Account"}
+          {isLoggedIn
+            ? "You're already logged in"
+            : isLogin
+              ? "Welcome Back"
+              : "Create Account"}
         </h1>
 
+        {isLoggedIn ? (
+          <button
+            onClick={() => router.push("/dashboard")}
+            className="w-full py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-md hover:bg-blue-700 dark:hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-all duration-150 text-sm"
+          >
+            Continue to Vault
+          </button>
+        ) : (
+          <>
         <div className="space-y-3">
           {/* Username */}
           <input
@@ -99,6 +127,8 @@ export default function Home() {
         >
           {isLogin ? "No account? Register" : "Have an account? Login"}
         </p>
+          </>
+        )}
 
         <button
           onClick={fetchVaultActivities}
