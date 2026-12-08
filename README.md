@@ -303,15 +303,42 @@ You see: 123456789 ✅
 git clone https://github.com/yourusername/securevault-zm.git
 cd securevault-zm
 
+# Configure the JWT secret
+cp -n .env.example .env
+
 # Install dependencies
-npm install
+pnpm install
 
 # Setup database
-echo 'DATABASE_URL="postgresql://user:password@localhost:5432/vault"' > .env
-npx prisma migrate dev
+pnpm exec prisma migrate dev
 
 # Start development server
-npm run dev
+pnpm dev
+```
+
+### Run with Docker
+
+Copy `.env.example` to `.env` and set `JWT_SECRET` to a long random value. Then start the app:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:3000`. Docker Compose keeps the SQLite database and Paillier keys in the `vault-data` volume across restarts. To deploy this image to Render, choose the Docker runtime, mount a persistent disk at `/data`, and set `JWT_SECRET` in the service environment. SQLite is intended for one running service instance; do not scale this service horizontally.
+
+### Publish and run the GitHub image
+
+The GitHub Actions workflow at `.github/workflows/publish-image.yml` builds and publishes the image to GitHub Container Registry whenever code is pushed to `main`. After the first successful workflow run, the image is available as `ghcr.io/chilaaanzi/project-vault:latest`. In the repository's **Packages** settings, change the package visibility to **Public** if it should be pullable without logging in.
+
+Pull and run the published image with a persistent Docker volume:
+
+```bash
+docker pull ghcr.io/chilaaanzi/project-vault:latest
+docker run -d --name project-vault \
+   -p 3000:3000 \
+   -e JWT_SECRET="replace-with-a-long-random-secret" \
+   -v project-vault-data:/data \
+   ghcr.io/chilaaanzi/project-vault:latest
 ```
 
 ## 📱 Usage Guide
@@ -362,7 +389,7 @@ npm run dev
 
 - **Frontend**: Next.js 14, React, TypeScript, Tailwind CSS
 - **Backend**: Next.js API Routes (serverless)
-- **Database**: PostgreSQL with Prisma ORM
+- **Database**: SQLite with Prisma ORM
 - **Encryption**: Paillier Homomorphic Encryption (1024-bit keys)
 - **Security**: paillier-bigint library
 

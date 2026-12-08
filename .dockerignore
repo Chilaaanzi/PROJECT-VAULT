@@ -1,0 +1,7 @@
+.git
+.next
+node_modules
+.env*
+*.db
+paillier-keys.json
+paillier_keys.json
