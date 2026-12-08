@@ -31,6 +31,9 @@ export default function Home() {
     if (data.token) {
       localStorage.setItem("token", data.token);
       localStorage.setItem("userId", data.userId);
+      if (!isLogin) {
+        window.alert("Registration successful! Taking you to your vault.");
+      }
       router.push("/dashboard");
     } else {
       alert(data.error || "Failed");
